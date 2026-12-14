@@ -125,8 +125,16 @@ HarvestHub/
 ├── src/main/
 │   ├── Main.java
 │   ├── db/
+│   |   ├── DatabaseSetup.java
+│   |   └── DBConnection.java
 │   ├── model/
+│   |   ├── Product.java
+│   |   └── User.java
 │   └── service/
+│       ├── AuthService.java
+│       └── OrderService.java
+│       ├── OrderWorker.java
+│       └── ProductSevice.java
 ├── PROJECT_GUIDE.md
 └── README.md
 ```
