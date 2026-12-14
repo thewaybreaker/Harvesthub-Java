@@ -153,7 +153,7 @@ Checkout is executed by `OrderWorker`, which implements Runnable. Main starts
 a separate Thread and calls join so that the console waits for the checkout
 result before continuing.
 
-OrderService uses a synchronized method to protect calls through the same
+OrderService uses a synchronized method to protect calls through the the orderworker service created by main thread to execute
 service instance. More importantly, stock is reduced using a conditional SQL
 UPDATE (`stock = stock - quantity WHERE stock >= quantity`) inside a database
 transaction. If any item cannot be fulfilled, the transaction is rolled back.
