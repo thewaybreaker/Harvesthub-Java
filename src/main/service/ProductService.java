@@ -1,0 +1,80 @@
+package com.harvesthub.service;
+
+import com.harvesthub.db.DBConnection;
+import com.harvesthub.model.Product;
+
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+public class ProductService {
+
+    public boolean addProduct(int farmerId, String name, String category,
+                            double price, int stock) throws SQLException {
+        String sql = "INSERT INTO products(farmer_id, product_name, category, price, stock) "
+                + "VALUES (?, ?, ?, ?, ?)";
+        try (Connection con = DBConnection.getConnection();
+            PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, farmerId);
+            ps.setString(2, name);
+            ps.setString(3, category);
+            ps.setDouble(4, price);
+            ps.setInt(5, stock);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    public List<Product> getAllProducts() throws SQLException {
+        List<Product> products = new ArrayList<>();
+        String sql = "SELECT * FROM products ORDER BY product_id";
+
+        try (Connection con = DBConnection.getConnection();
+                PreparedStatement ps = con.prepareStatement(sql);
+                ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                products.add(readProduct(rs));
+            }
+        }
+        return products;
+    }
+
+    public List<Product> getFarmerProducts(int farmerId) throws SQLException {
+        List<Product> products = new ArrayList<>();
+        String sql = "SELECT * FROM products WHERE farmer_id = ?";
+
+        try (Connection con = DBConnection.getConnection();
+            PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, farmerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    products.add(readProduct(rs));
+                }
+            }
+        }
+        return products;
+    }
+
+    public boolean updateProduct(int productId, int farmerId, String name,
+                                String category, double price, int stock)
+            throws SQLException {
+        String sql = "UPDATE products SET product_name=?, category=?, price=?, stock=? "
+                + "WHERE product_id=? AND farmer_id=?";
+        try (Connection con = DBConnection.getConnection();
+            PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, name);
+            ps.setString(2, category);
+            ps.setDouble(3, price);
+            ps.setInt(4, stock);
+            ps.setInt(5, productId);
+            ps.setInt(6, farmerId);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    private Product readProduct(ResultSet rs) throws SQLException {
+        return new Product(rs.getInt("product_id"), rs.getInt("farmer_id"),
+                rs.getString("product_name"), rs.getString("category"),
+                rs.getDouble("price"), rs.getInt("stock"));
+    }
+}
