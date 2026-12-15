@@ -72,6 +72,39 @@ public class ProductService {
         }
     }
 
+    public boolean deleteProduct(int productId, int farmerId) throws SQLException {
+        String sql = "DELETE FROM products WHERE product_id=? AND farmer_id=?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, productId);
+            ps.setInt(2, farmerId);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    public List<Product> searchProducts(String keyword) throws SQLException {
+        List<Product> products = new ArrayList<>();
+        String sql = "SELECT * FROM products WHERE product_name LIKE ? OR category LIKE ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            String search = "%" + keyword + "%";
+            ps.setString(1, search);
+            ps.setString(2, search);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    products.add(readProduct(rs));
+                }
+            }
+        }
+        return products;
+    }
+
+    public List<Product> sortByPrice() throws SQLException {
+        List<Product> products = getAllProducts();
+        products.sort(Comparator.comparingDouble(Product::getPrice));
+        return products;
+    }
+
     private Product readProduct(ResultSet rs) throws SQLException {
         return new Product(rs.getInt("product_id"), rs.getInt("farmer_id"),
                 rs.getString("product_name"), rs.getString("category"),
