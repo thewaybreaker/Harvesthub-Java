@@ -1,12 +1,10 @@
-package com.harvesthub;
-
-import com.harvesthub.db.DatabaseSetup;
-import com.harvesthub.model.Product;
-import com.harvesthub.model.User;
-import com.harvesthub.service.AuthService;
-import com.harvesthub.service.OrderService;
-import com.harvesthub.service.OrderWorker;
-import com.harvesthub.service.ProductService;
+import db.DatabaseSetup;
+import model.Product;
+import model.User;
+import service.AuthService;
+import service.OrderService;
+import service.OrderWorker;
+import service.ProductService;
 
 import java.sql.SQLException;
 import java.util.HashMap;
