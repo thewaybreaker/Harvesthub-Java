@@ -95,11 +95,7 @@ Use the commands in `README.md`, or run it from an IDE:
 
 1. Open the `src/main` folder as the source root.
 2. Add `lib/mysql-connector-j-26.10.0.jar` to the classpath.
-3. Run `com.harvesthub.Main`.
-
-The source files use the package names `com.harvesthub`, `com.harvesthub.db`,
-`com.harvesthub.model` and `com.harvesthub.service`, but they sit in `src/main`
-instead of `src/main/java`.
+3. Run `Main`.
 
 ## 6. File-by-file guide
 

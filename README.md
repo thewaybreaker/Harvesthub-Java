@@ -13,7 +13,7 @@ A console marketplace in Java where farmers sell products to customers. MySQL st
 1. Get the project:
 
    ```bash
-   git clone https://github.com/<your-username>/HarvestHub.git
+   git clone https://github.com/thewaybreaker/HarvestHub.git
    cd HarvestHub
    ```
 
@@ -22,7 +22,7 @@ A console marketplace in Java where farmers sell products to customers. MySQL st
    - `src/main/db/DBConnection.java`
    - `src/main/db/DatabaseSetup.java`
 
-   The default is user `root` and password `123456`.
+   The default MySQL username and password are set to `root` and `root`. Change them according to your MySQL configuration.
 
 3. Start MySQL. Then compile and run.
 
@@ -30,7 +30,7 @@ A console marketplace in Java where farmers sell products to customers. MySQL st
 
    ```bash
    javac -cp "lib/mysql-connector-j-26.10.0.jar" -d out $(find src/main -name "*.java")
-   java -cp "out;lib/mysql-connector-j-26.10.0.jar" com.harvesthub.Main
+   java -cp "out;lib/mysql-connector-j-26.10.0.jar" Main
    ```
 
    Linux or macOS:
@@ -38,7 +38,7 @@ A console marketplace in Java where farmers sell products to customers. MySQL st
    ```bash
    mkdir -p out
    javac -cp "lib/mysql-connector-j-26.10.0.jar" -d out $(find src/main -name "*.java")
-   java -cp "out:lib/mysql-connector-j-26.10.0.jar" com.harvesthub.Main
+   java -cp "out:lib/mysql-connector-j-26.10.0.jar" Main
    ```
 
    If `find` does not work in your shell:

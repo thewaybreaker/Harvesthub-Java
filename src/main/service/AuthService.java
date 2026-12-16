@@ -1,7 +1,7 @@
-package com.harvesthub.service;
+package service;
 
-import com.harvesthub.db.DBConnection;
-import com.harvesthub.model.User;
+import db.DBConnection;
+import model.User;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;

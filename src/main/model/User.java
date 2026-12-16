@@ -1,4 +1,4 @@
-package com.harvesthub.model;
+package model;
 
 public class User {
     private int userId;

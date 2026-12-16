@@ -1,7 +1,7 @@
-package com.harvesthub.service;
+package service;
 
-import com.harvesthub.db.DBConnection;
-import com.harvesthub.model.Product;
+import db.DBConnection;
+import model.Product;
 
 import java.sql.*;
 import java.util.ArrayList;
