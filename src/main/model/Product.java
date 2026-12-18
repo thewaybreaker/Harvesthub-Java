@@ -7,15 +7,22 @@ public class Product {
     private String category;
     private double price;
     private int stock;
+    private double averageRating;
 
     public Product(int productId, int farmerId, String productName,
                    String category, double price, int stock) {
+        this(productId, farmerId, productName, category, price, stock, 0);
+    }
+
+    public Product(int productId, int farmerId, String productName,
+                   String category, double price, int stock, double averageRating) {
         this.productId = productId;
         this.farmerId = farmerId;
         this.productName = productName;
         this.category = category;
         this.price = price;
         this.stock = stock;
+        this.averageRating = averageRating;
     }
 
     public int getProductId() { return productId; }
@@ -24,6 +31,7 @@ public class Product {
     public String getCategory() { return category; }
     public double getPrice() { return price; }
     public int getStock() { return stock; }
+    public double getAverageRating() { return averageRating; }
 
     @Override
     public String toString() {
