@@ -1,6 +1,6 @@
-package com.harvesthub.service;
+package service;
 
-import com.harvesthub.db.DBConnection;
+import db.DBConnection;
 import java.sql.*;
 import java.util.*;
 
@@ -129,7 +129,7 @@ public class OrderService {
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, customerId);
             try (ResultSet rs = ps.executeQuery()) {
-                System.out.println("\\nORDER ID   TOTAL        STATUS       DATE");
+                System.out.println("\nORDER ID   TOTAL        STATUS       DATE");
                 while (rs.next()) {
                     System.out.printf("%-10d Rs.%-10.2f %-12s %s%n",
                             rs.getInt("order_id"), rs.getDouble("total_amount"),
@@ -151,7 +151,7 @@ public class OrderService {
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, farmerId);
             try (ResultSet rs = ps.executeQuery()) {
-                System.out.println("\\nORDER   CUSTOMER       PRODUCT          QTY   PRICE      STATUS");
+                System.out.println("\nORDER   CUSTOMER       PRODUCT          QTY   PRICE      STATUS");
                 while (rs.next()) {
                     System.out.printf("%-7d %-14s %-16s %-5d Rs.%-8.2f %s%n",
                             rs.getInt("order_id"), rs.getString("customer_name"),
@@ -170,7 +170,7 @@ public class OrderService {
             ps.setInt(1, farmerId);
             ps.setInt(2, limit);
             try (ResultSet rs = ps.executeQuery()) {
-                System.out.println("\\nLOW STOCK PRODUCTS (5 or fewer)");
+                System.out.println("\nLOW STOCK PRODUCTS (5 or fewer)");
                 boolean found = false;
                 while (rs.next()) {
                     found = true;
@@ -326,7 +326,7 @@ public class OrderService {
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, customerId);
             try (ResultSet rs = ps.executeQuery()) {
-                System.out.println("\\nPRODUCTS WAITING FOR YOUR REVIEW");
+                System.out.println("\nPRODUCTS WAITING FOR YOUR REVIEW");
                 boolean found = false;
                 while (rs.next()) {
                     found = true;

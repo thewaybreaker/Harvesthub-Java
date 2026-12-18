@@ -23,7 +23,7 @@ public class Main {
         DatabaseSetup.initializeDatabase();
 
         while (true) {
-            System.out.println("\\n========================================");
+            System.out.println("\n========================================");
             System.out.println("              HARVEST HUB");
             System.out.println("     Farmer to Consumer Marketplace");
             System.out.println("========================================");
@@ -55,7 +55,7 @@ public class Main {
     }
 
     private static void register(String role) throws SQLException {
-        System.out.println("\\n--- " + role + " REGISTRATION ---");
+        System.out.println("\n--- " + role + " REGISTRATION ---");
         String name = readText("Enter name: ");
         String email = readText("Enter email: ");
         String password = readText("Enter password: ");
@@ -71,7 +71,7 @@ public class Main {
     }
 
     private static void login(String role) throws SQLException {
-        System.out.println("\\n--- " + role + " LOGIN ---");
+        System.out.println("\n--- " + role + " LOGIN ---");
         String email = readText("Email: ");
         String password = readText("Password: ");
 
@@ -88,7 +88,7 @@ public class Main {
 
     private static void farmerMenu(User farmer) throws SQLException {
         while (true) {
-            System.out.println("\\n------- FARMER DASHBOARD -------");
+            System.out.println("\n------- FARMER DASHBOARD -------");
             System.out.println("1. Add New Product");
             System.out.println("2. View My Products");
             System.out.println("3. Search My Products");
@@ -117,7 +117,7 @@ public class Main {
 
     private static void customerMenu(User customer) throws SQLException {
         while (true) {
-            System.out.println("\\n------ CUSTOMER DASHBOARD ------");
+            System.out.println("\n------ CUSTOMER DASHBOARD ------");
             System.out.println("1. View All Products");
             System.out.println("2. Search Products");
             System.out.println("3. Sort Products by Price");
@@ -240,7 +240,7 @@ public class Main {
         }
 
         double total = 0;
-        System.out.println("\\nPRODUCT                 QTY     PRICE");
+        System.out.println("\nPRODUCT                 QTY     PRICE");
         List<Product> products = productService.getAllProducts();
         for (Product product : products) {
             if (cart.containsKey(product.getProductId())) {
@@ -330,7 +330,7 @@ public class Main {
             return;
         }
 
-        System.out.println("\\nID    PRODUCT              CATEGORY        PRICE       STOCK");
+        System.out.println("\nID    PRODUCT              CATEGORY        PRICE       STOCK");
         for (Product product : products) System.out.println(product);
     }
 
@@ -340,7 +340,7 @@ public class Main {
             return;
         }
 
-        System.out.println("\\nPRODUCTS SORTED BY AVERAGE RATING");
+        System.out.println("\nPRODUCTS SORTED BY AVERAGE RATING");
         System.out.println("ID    PRODUCT              PRICE       STOCK   RATING");
         for (Product product : products) {
             String rating = product.getAverageRating() == 0
