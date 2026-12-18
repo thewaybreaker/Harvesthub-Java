@@ -1,11 +1,14 @@
-package service;
+package com.harvesthub.service;
 
-import db.DBConnection;
+import com.harvesthub.db.DBConnection;
 
 import java.sql.*;
 import java.util.Map;
 
 public class OrderService {
+
+    // synchronized prevents two threads using this shared service object
+    // from processing orders at the same time inside this application.
     public synchronized boolean placeOrder(int customerId, Map<Integer, Integer> cart)
             throws SQLException {
         if (cart.isEmpty()) {
@@ -33,7 +36,7 @@ public class OrderService {
                 }
 
                 String orderSql = "INSERT INTO orders(customer_id, total_amount, status) "
-                                + "VALUES (?, ?, 'PLACED')";
+                                + "VALUES (?, ?, 'PENDING')";
                 int orderId;
 
                 try (PreparedStatement ps = con.prepareStatement(
@@ -41,9 +44,8 @@ public class OrderService {
                     ps.setInt(1, customerId);
                     ps.setDouble(2, total);
                     ps.executeUpdate();
-
                     try (ResultSet keys = ps.getGeneratedKeys()) {
-                        keys.next();
+                        if (!keys.next()) throw new SQLException("Could not get order ID.");
                         orderId = keys.getInt(1);
                     }
                 }
@@ -87,6 +89,7 @@ public class OrderService {
                 con.commit();
                 System.out.println("Order placed successfully. Order ID: " + orderId);
                 System.out.printf("Total amount: Rs. %.2f%n", total);
+                System.out.println("Current status: PENDING");
                 return true;
 
             } catch (SQLException e) {
@@ -106,7 +109,7 @@ public class OrderService {
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, customerId);
             try (ResultSet rs = ps.executeQuery()) {
-                System.out.println("\nORDER ID   TOTAL        STATUS       DATE");
+                System.out.println("\\nORDER ID   TOTAL        STATUS       DATE");
                 while (rs.next()) {
                     System.out.printf("%-10d Rs.%-10.2f %-12s %s%n",
                             rs.getInt("order_id"), rs.getDouble("total_amount"),
@@ -128,13 +131,238 @@ public class OrderService {
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, farmerId);
             try (ResultSet rs = ps.executeQuery()) {
-                System.out.println("\nORDER   CUSTOMER       PRODUCT          QTY   PRICE      STATUS");
+                System.out.println("\\nORDER   CUSTOMER       PRODUCT          QTY   PRICE      STATUS");
                 while (rs.next()) {
                     System.out.printf("%-7d %-14s %-16s %-5d Rs.%-8.2f %s%n",
                             rs.getInt("order_id"), rs.getString("customer_name"),
                             rs.getString("product_name"), rs.getInt("quantity"),
                             rs.getDouble("price"), rs.getString("status"));
                 }
+            }
+        }
+    }
+
+    public void showLowStockProducts(int farmerId, int limit) throws SQLException {
+        String sql = "SELECT product_id, product_name, stock FROM products "
+                   + "WHERE farmer_id=? AND stock<=? ORDER BY stock";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, farmerId);
+            ps.setInt(2, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                System.out.println("\\nLOW STOCK PRODUCTS (5 or fewer)");
+                boolean found = false;
+                while (rs.next()) {
+                    found = true;
+                    System.out.printf("ID: %d | %-20s | Remaining stock: %d%n",
+                            rs.getInt("product_id"), rs.getString("product_name"),
+                            rs.getInt("stock"));
+                }
+                if (!found) System.out.println("You have no low-stock products.");
+            }
+        }
+    }
+
+    public boolean updateOrderStatus(int orderId, int farmerId, String newStatus)
+            throws SQLException {
+        String currentStatus = null;
+
+        try (Connection con = DBConnection.getConnection()) {
+            String ownerSql = """
+                SELECT o.status,
+                       COUNT(oi.item_id) AS item_count,
+                       SUM(CASE WHEN p.farmer_id = ? THEN 1 ELSE 0 END) AS farmer_items
+                FROM orders o
+                JOIN order_items oi ON o.order_id = oi.order_id
+                JOIN products p ON oi.product_id = p.product_id
+                WHERE o.order_id = ?
+                GROUP BY o.order_id, o.status
+            """;
+
+            try (PreparedStatement ps = con.prepareStatement(ownerSql)) {
+                ps.setInt(1, farmerId);
+                ps.setInt(2, orderId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        System.out.println("Order not found.");
+                        return false;
+                    }
+                    if (rs.getInt("item_count") != rs.getInt("farmer_items")) {
+                        System.out.println("This order contains products from another farmer.");
+                        return false;
+                    }
+                    currentStatus = rs.getString("status");
+                }
+            }
+
+            String expectedStatus;
+            if (newStatus.equals("CONFIRMED")) {
+                expectedStatus = "PENDING";
+            } else if (newStatus.equals("SHIPPED")) {
+                expectedStatus = "CONFIRMED";
+            } else if (newStatus.equals("DELIVERED")) {
+                expectedStatus = "SHIPPED";
+            } else {
+                System.out.println("Invalid new status.");
+                return false;
+            }
+
+            if (!expectedStatus.equals(currentStatus)) {
+                System.out.println("Status cannot be changed from " + currentStatus
+                        + " to " + newStatus + ".");
+                return false;
+            }
+
+            String updateSql = "UPDATE orders SET status=? WHERE order_id=? AND status=?";
+            try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                ps.setString(1, newStatus);
+                ps.setInt(2, orderId);
+                ps.setString(3, expectedStatus);
+                return ps.executeUpdate() == 1;
+            }
+        }
+    }
+
+    public boolean cancelOrder(int orderId, int customerId) throws SQLException {
+        try (Connection con = DBConnection.getConnection()) {
+            con.setAutoCommit(false);
+
+            try {
+                String lockSql = "SELECT status FROM orders "
+                               + "WHERE order_id=? AND customer_id=? FOR UPDATE";
+                String status;
+
+                try (PreparedStatement ps = con.prepareStatement(lockSql)) {
+                    ps.setInt(1, orderId);
+                    ps.setInt(2, customerId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            System.out.println("Order not found.");
+                            con.rollback();
+                            return false;
+                        }
+                        status = rs.getString("status");
+                    }
+                }
+
+                if (!"PENDING".equals(status)) {
+                    System.out.println("This order cannot be cancelled because the farmer has already accepted it.");
+                    con.rollback();
+                    return false;
+                }
+
+                String itemsSql = "SELECT product_id, quantity FROM order_items WHERE order_id=?";
+                try (PreparedStatement ps = con.prepareStatement(itemsSql)) {
+                    ps.setInt(1, orderId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            String stockSql = "UPDATE products SET stock=stock+? WHERE product_id=?";
+                            try (PreparedStatement stockPs = con.prepareStatement(stockSql)) {
+                                stockPs.setInt(1, rs.getInt("quantity"));
+                                stockPs.setInt(2, rs.getInt("product_id"));
+                                stockPs.executeUpdate();
+                            }
+                        }
+                    }
+                }
+
+                String updateSql = "UPDATE orders SET status='CANCELLED' "
+                                 + "WHERE order_id=? AND customer_id=? AND status='PENDING'";
+                try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                    ps.setInt(1, orderId);
+                    ps.setInt(2, customerId);
+                    if (ps.executeUpdate() != 1) {
+                        throw new SQLException("Could not cancel the order.");
+                    }
+                }
+
+                con.commit();
+                System.out.println("Order cancelled. Product stock has been restored.");
+                return true;
+
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            } finally {
+                con.setAutoCommit(true);
+            }
+        }
+    }
+
+    public void showProductsToReview(int customerId) throws SQLException {
+        String sql = """
+            SELECT o.order_id, p.product_id, p.product_name
+            FROM orders o
+            JOIN order_items oi ON o.order_id=oi.order_id
+            JOIN products p ON oi.product_id=p.product_id
+            LEFT JOIN reviews r
+                ON r.order_id=o.order_id AND r.product_id=p.product_id
+            WHERE o.customer_id=? AND o.status='DELIVERED'
+              AND r.review_id IS NULL
+            ORDER BY o.order_id
+        """;
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, customerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                System.out.println("\\nPRODUCTS WAITING FOR YOUR REVIEW");
+                boolean found = false;
+                while (rs.next()) {
+                    found = true;
+                    System.out.printf("Order ID: %d | Product ID: %d | %s%n",
+                            rs.getInt("order_id"), rs.getInt("product_id"),
+                            rs.getString("product_name"));
+                }
+                if (!found) System.out.println("No delivered products are waiting for a review.");
+            }
+        }
+    }
+
+    public boolean addReview(int customerId, int orderId, int productId, int rating)
+            throws SQLException {
+        if (rating < 1 || rating > 5) {
+            System.out.println("Rating must be between 1 and 5.");
+            return false;
+        }
+
+        String checkSql = """
+            SELECT o.order_id
+            FROM orders o
+            JOIN order_items oi ON o.order_id=oi.order_id
+            WHERE o.order_id=? AND o.customer_id=?
+              AND o.status='DELIVERED' AND oi.product_id=?
+        """;
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement check = con.prepareStatement(checkSql)) {
+            check.setInt(1, orderId);
+            check.setInt(2, customerId);
+            check.setInt(3, productId);
+
+            try (ResultSet rs = check.executeQuery()) {
+                if (!rs.next()) {
+                    System.out.println("You can review only a product from your delivered order.");
+                    return false;
+                }
+            }
+
+            String insertSql = "INSERT INTO reviews(order_id, product_id, customer_id, rating) "
+                             + "VALUES (?, ?, ?, ?)";
+            try (PreparedStatement ps = con.prepareStatement(insertSql)) {
+                ps.setInt(1, orderId);
+                ps.setInt(2, productId);
+                ps.setInt(3, customerId);
+                ps.setInt(4, rating);
+                ps.executeUpdate();
+                System.out.println("Thank you! Your review has been saved.");
+                return true;
+            } catch (SQLException e) {
+                if (e.getErrorCode() == 1062) {
+                    System.out.println("You have already reviewed this product for this order.");
+                    return false;
+                }
+                throw e;
             }
         }
     }
