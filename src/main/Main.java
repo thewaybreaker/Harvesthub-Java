@@ -223,19 +223,6 @@ public class Main {
             return;
         }
 
-        // Keep one farmer's products in a single order so that one farmer
-        // cannot update another farmer's order status.
-        for (int existingId : cart.keySet()) {
-            for (Product product : products) {
-                if (product.getProductId() == existingId
-                        && product.getFarmerId() != selected.getFarmerId()) {
-                    System.out.println("Your cart already has products from another farmer.");
-                    System.out.println("Place that order first, then shop from this farmer.");
-                    return;
-                }
-            }
-        }
-
         int alreadyInCart = cart.getOrDefault(productId, 0);
         if (selected.getStock() < alreadyInCart + quantity) {
             System.out.println("Not enough stock available.");
