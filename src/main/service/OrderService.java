@@ -1,38 +1,61 @@
-package service;
+package com.harvesthub.service;
 
-import db.DBConnection;
-
+import com.harvesthub.db.DBConnection;
 import java.sql.*;
-import java.util.Map;
+import java.util.*;
 
 public class OrderService {
 
     // synchronized prevents two threads using this shared service object
     // from processing orders at the same time inside this application.
-    public synchronized boolean placeOrder(int customerId, Map<Integer, Integer> cart)
-            throws SQLException {
-        if (cart.isEmpty()) {
-            System.out.println("Your cart is empty.");
-            return false;
-        }
+  public synchronized boolean placeOrder(int customerId, Map<Integer, Integer> cart)
+        throws SQLException {
+    if (cart.isEmpty()) {
+        System.out.println("Your cart is empty.");
+        return false;
+    }
 
-        try (Connection con = DBConnection.getConnection()) {
-            con.setAutoCommit(false);
+    try (Connection con = DBConnection.getConnection()) {
+        con.setAutoCommit(false);
 
-            try {
-                double total = 0;
+        try {
+            // 1. Fetch farmer_id + price once, and group cart items by farmerId
+            Map<Integer, Map<Integer, Integer>> farmerCarts = new HashMap<>();
+            Map<Integer, Double> priceMap = new HashMap<>();
 
-                for (Map.Entry<Integer, Integer> item : cart.entrySet()) {
-                    String checkSql = "SELECT price FROM products WHERE product_id = ?";
-                    try (PreparedStatement ps = con.prepareStatement(checkSql)) {
-                        ps.setInt(1, item.getKey());
-                        try (ResultSet rs = ps.executeQuery()) {
-                            if (!rs.next()) {
-                                throw new SQLException("Product ID " + item.getKey() + " not found.");
-                            }
-                            total += rs.getDouble("price") * item.getValue();
+            for (Map.Entry<Integer, Integer> item : cart.entrySet()) {
+                int productId = item.getKey();
+                int quantity = item.getValue();
+
+                String checkSql = "SELECT farmer_id, price FROM products WHERE product_id = ?";
+                try (PreparedStatement ps = con.prepareStatement(checkSql)) {
+                    ps.setInt(1, productId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("Product ID " + productId + " not found.");
                         }
+                        int farmerId = rs.getInt("farmer_id");
+                        double price = rs.getDouble("price");
+
+                        priceMap.put(productId, price);
+                        if (!farmerCarts.containsKey(farmerId)) {
+                            farmerCarts.put(farmerId, new HashMap<>());
+                        }
+                        farmerCarts.get(farmerId).put(productId, quantity);
                     }
+                }
+            }
+
+            List<Integer> createdOrderIds = new ArrayList<>();
+            double grandTotal = 0;
+
+            // 2. Create one separate order row per farmer inside the SAME transaction
+            for (Map.Entry<Integer, Map<Integer, Integer>> farmerEntry : farmerCarts.entrySet()) {
+                Map<Integer, Integer> items = farmerEntry.getValue();
+                double farmerTotal = 0;
+
+                for (Map.Entry<Integer, Integer> item : items.entrySet()) {
+                    farmerTotal += priceMap.get(item.getKey()) * item.getValue();
                 }
 
                 String orderSql = "INSERT INTO orders(customer_id, total_amount, status) "
@@ -42,7 +65,7 @@ public class OrderService {
                 try (PreparedStatement ps = con.prepareStatement(
                         orderSql, Statement.RETURN_GENERATED_KEYS)) {
                     ps.setInt(1, customerId);
-                    ps.setDouble(2, total);
+                    ps.setDouble(2, farmerTotal);
                     ps.executeUpdate();
                     try (ResultSet keys = ps.getGeneratedKeys()) {
                         if (!keys.next()) throw new SQLException("Could not get order ID.");
@@ -50,10 +73,10 @@ public class OrderService {
                     }
                 }
 
-                for (Map.Entry<Integer, Integer> item : cart.entrySet()) {
+                for (Map.Entry<Integer, Integer> item : items.entrySet()) {
                     int productId = item.getKey();
                     int quantity = item.getValue();
-                    double price;
+                    double price = priceMap.get(productId);
 
                     String stockSql = "UPDATE products SET stock = stock - ? "
                                     + "WHERE product_id = ? AND stock >= ?";
@@ -63,15 +86,6 @@ public class OrderService {
                         ps.setInt(3, quantity);
                         if (ps.executeUpdate() != 1) {
                             throw new SQLException("Insufficient stock for product ID " + productId);
-                        }
-                    }
-
-                    String priceSql = "SELECT price FROM products WHERE product_id = ?";
-                    try (PreparedStatement ps = con.prepareStatement(priceSql)) {
-                        ps.setInt(1, productId);
-                        try (ResultSet rs = ps.executeQuery()) {
-                            rs.next();
-                            price = rs.getDouble("price");
                         }
                     }
 
@@ -86,21 +100,27 @@ public class OrderService {
                     }
                 }
 
-                con.commit();
-                System.out.println("Order placed successfully. Order ID: " + orderId);
-                System.out.printf("Total amount: Rs. %.2f%n", total);
-                System.out.println("Current status: PENDING");
-                return true;
-
-            } catch (SQLException e) {
-                con.rollback();
-                System.out.println("Order failed: " + e.getMessage());
-                return false;
-            } finally {
-                con.setAutoCommit(true);
+                createdOrderIds.add(orderId);
+                grandTotal += farmerTotal;
             }
+
+            // 3. Commit ONLY after every farmer's order and stock update succeeds
+            con.commit();
+            System.out.println("Order(s) placed successfully. Order ID(s): " + createdOrderIds);
+            System.out.printf("Grand total: Rs. %.2f%n", grandTotal);
+            System.out.println("Current status: PENDING");
+            return true;
+
+        } catch (SQLException e) {
+            con.rollback();
+            System.out.println("Order failed: " + e.getMessage());
+            return false;
+        } finally {
+            con.setAutoCommit(true);
         }
     }
+}
+
 
     public void showCustomerOrders(int customerId) throws SQLException {
         String sql = "SELECT order_id, total_amount, status, order_date "
