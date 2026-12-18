@@ -1,4 +1,4 @@
-package com.harvesthub.service;
+package service;
 
 import java.sql.SQLException;
 import java.util.HashMap;

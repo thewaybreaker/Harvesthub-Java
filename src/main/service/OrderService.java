@@ -1,6 +1,6 @@
-package com.harvesthub.service;
+package service;
 
-import com.harvesthub.db.DBConnection;
+import db.DBConnection;
 
 import java.sql.*;
 import java.util.Map;
