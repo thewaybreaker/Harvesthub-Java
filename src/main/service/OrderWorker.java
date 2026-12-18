@@ -1,4 +1,4 @@
-package service;
+package com.harvesthub.service;
 
 import java.sql.SQLException;
 import java.util.HashMap;
@@ -8,6 +8,7 @@ public class OrderWorker implements Runnable {
     private final OrderService orderService;
     private final int customerId;
     private final Map<Integer, Integer> cart;
+    private boolean successful;
 
     public OrderWorker(OrderService orderService, int customerId,
                        Map<Integer, Integer> cart) {
@@ -20,9 +21,14 @@ public class OrderWorker implements Runnable {
     public void run() {
         System.out.println("Order worker started: " + Thread.currentThread().getName());
         try {
-            orderService.placeOrder(customerId, cart);
+            successful = orderService.placeOrder(customerId, cart);
         } catch (SQLException e) {
             System.out.println("Could not process order: " + e.getMessage());
+            successful = false;
         }
+    }
+
+    public boolean isSuccessful() {
+        return successful;
     }
 }
