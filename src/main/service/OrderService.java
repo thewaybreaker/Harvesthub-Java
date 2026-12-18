@@ -163,8 +163,9 @@ public class OrderService {
     }
 
     public void showLowStockProducts(int farmerId, int limit) throws SQLException {
-        String sql = "SELECT product_id, product_name, stock FROM products "
-                   + "WHERE farmer_id=? AND stock<=? ORDER BY stock";
+        String sql = "SELECT p.product_id, p.product_name, p.stock, u.name AS farmer_name "
+                   + "FROM products p JOIN users u ON p.farmer_id = u.user_id "
+                   + "WHERE p.farmer_id=? AND p.stock<=? ORDER BY p.stock";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, farmerId);
@@ -174,9 +175,9 @@ public class OrderService {
                 boolean found = false;
                 while (rs.next()) {
                     found = true;
-                    System.out.printf("ID: %d | %-20s | Remaining stock: %d%n",
+                    System.out.printf("ID: %d | %-20s | Farmer: %-15s | Remaining stock: %d%n",
                             rs.getInt("product_id"), rs.getString("product_name"),
-                            rs.getInt("stock"));
+                            rs.getString("farmer_name"), rs.getInt("stock"));
                 }
                 if (!found) System.out.println("You have no low-stock products.");
             }
@@ -213,6 +214,11 @@ public class OrderService {
                     }
                     currentStatus = rs.getString("status");
                 }
+            }
+
+            if ("CANCELLED".equals(currentStatus)) {
+                System.out.println("This order was cancelled by the customer. Its status cannot be changed.");
+                return false;
             }
 
             String expectedStatus;
@@ -265,8 +271,14 @@ public class OrderService {
                     }
                 }
 
+                if ("CANCELLED".equals(status)) {
+                    System.out.println("This order is already cancelled.");
+                    con.rollback();
+                    return false;
+                }
                 if (!"PENDING".equals(status)) {
-                    System.out.println("This order cannot be cancelled because the farmer has already accepted it.");
+                    System.out.println("This order cannot be cancelled because the farmer has already "
+                            + status.toLowerCase() + " it.");
                     con.rollback();
                     return false;
                 }
@@ -309,7 +321,9 @@ public class OrderService {
         }
     }
 
-    public void showProductsToReview(int customerId) throws SQLException {
+    public record ReviewableItem(int orderId, int productId, String productName) { }
+
+    public List<ReviewableItem> showProductsToReview(int customerId) throws SQLException {
         String sql = """
             SELECT o.order_id, p.product_id, p.product_name
             FROM orders o
@@ -319,24 +333,34 @@ public class OrderService {
                 ON r.order_id=o.order_id AND r.product_id=p.product_id
             WHERE o.customer_id=? AND o.status='DELIVERED'
               AND r.review_id IS NULL
-            ORDER BY o.order_id
+            ORDER BY o.order_id, p.product_id
         """;
+
+        List<ReviewableItem> items = new ArrayList<>();
 
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, customerId);
             try (ResultSet rs = ps.executeQuery()) {
-                System.out.println("\nPRODUCTS WAITING FOR YOUR REVIEW");
-                boolean found = false;
                 while (rs.next()) {
-                    found = true;
-                    System.out.printf("Order ID: %d | Product ID: %d | %s%n",
-                            rs.getInt("order_id"), rs.getInt("product_id"),
-                            rs.getString("product_name"));
+                    items.add(new ReviewableItem(
+                            rs.getInt("order_id"),
+                            rs.getInt("product_id"),
+                            rs.getString("product_name")));
                 }
-                if (!found) System.out.println("No delivered products are waiting for a review.");
             }
         }
+
+        System.out.println("\nPRODUCTS WAITING FOR YOUR REVIEW");
+        if (items.isEmpty()) {
+            System.out.println("No delivered products are waiting for a review.");
+        } else {
+            for (ReviewableItem item : items) {
+                System.out.printf("Order ID: %d | Product ID: %d | %s%n",
+                        item.orderId(), item.productId(), item.productName());
+            }
+        }
+        return items;
     }
 
     public boolean addReview(int customerId, int orderId, int productId, int rating)

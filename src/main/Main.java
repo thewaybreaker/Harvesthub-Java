@@ -240,15 +240,16 @@ public class Main {
         }
 
         double total = 0;
-        System.out.println("\nPRODUCT                 QTY     PRICE");
+        System.out.println("\nPRODUCT                 QTY     PRICE      FARMER");
         List<Product> products = productService.getAllProducts();
         for (Product product : products) {
             if (cart.containsKey(product.getProductId())) {
                 int quantity = cart.get(product.getProductId());
                 double amount = product.getPrice() * quantity;
                 total += amount;
-                System.out.printf("%-23s %-7d Rs.%.2f%n",
-                        product.getProductName(), quantity, amount);
+                System.out.printf("%-23s %-7d Rs.%-10.2f %s%n",
+                        product.getProductName(), quantity, amount,
+                        product.getFarmerName());
             }
         }
         System.out.printf("Cart total: Rs. %.2f%n", total);
@@ -315,12 +316,27 @@ public class Main {
     }
 
     private static void reviewDeliveredProduct(int customerId) throws SQLException {
-        orderService.showProductsToReview(customerId);
+        List<OrderService.ReviewableItem> items = orderService.showProductsToReview(customerId);
+        if (items.isEmpty()) {
+            return;
+        }
 
         int orderId = readInt("Enter order ID: ");
         int productId = readInt("Enter product ID: ");
-        int rating = readInt("Give rating (1 to 5): ");
 
+        boolean available = false;
+        for (OrderService.ReviewableItem item : items) {
+            if (item.orderId() == orderId && item.productId() == productId) {
+                available = true;
+                break;
+            }
+        }
+        if (!available) {
+            System.out.println("Please choose an order ID and product ID from the list above.");
+            return;
+        }
+
+        int rating = readInt("Give rating (1 to 5): ");
         orderService.addReview(customerId, orderId, productId, rating);
     }
 
@@ -330,7 +346,7 @@ public class Main {
             return;
         }
 
-        System.out.println("\nID    PRODUCT              CATEGORY        PRICE       STOCK");
+        System.out.println("\nID    PRODUCT              CATEGORY        PRICE       STOCK   FARMER");
         for (Product product : products) System.out.println(product);
     }
 
@@ -341,13 +357,14 @@ public class Main {
         }
 
         System.out.println("\nPRODUCTS SORTED BY AVERAGE RATING");
-        System.out.println("ID    PRODUCT              PRICE       STOCK   RATING");
+        System.out.println("ID    PRODUCT              PRICE       STOCK   RATING      FARMER");
         for (Product product : products) {
             String rating = product.getAverageRating() == 0
                     ? "No ratings" : String.format("%.1f/5", product.getAverageRating());
-            System.out.printf("%-5d %-20s Rs.%-10.2f %-7d %s%n",
+            System.out.printf("%-5d %-20s Rs.%-10.2f %-7d %-11s %s%n",
                     product.getProductId(), product.getProductName(),
-                    product.getPrice(), product.getStock(), rating);
+                    product.getPrice(), product.getStock(), rating,
+                    product.getFarmerName());
         }
     }
 

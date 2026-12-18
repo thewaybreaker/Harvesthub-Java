@@ -27,7 +27,8 @@ public class ProductService {
 
     public List<Product> getAllProducts() throws SQLException {
         List<Product> products = new ArrayList<>();
-        String sql = "SELECT * FROM products ORDER BY product_id";
+        String sql = "SELECT p.*, u.name AS farmer_name FROM products p "
+                   + "JOIN users u ON p.farmer_id = u.user_id ORDER BY p.product_id";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -38,7 +39,8 @@ public class ProductService {
 
     public List<Product> getFarmerProducts(int farmerId) throws SQLException {
         List<Product> products = new ArrayList<>();
-        String sql = "SELECT * FROM products WHERE farmer_id = ?";
+        String sql = "SELECT p.*, u.name AS farmer_name FROM products p "
+                   + "JOIN users u ON p.farmer_id = u.user_id WHERE p.farmer_id = ?";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, farmerId);
@@ -51,7 +53,9 @@ public class ProductService {
 
     public List<Product> getLowStockProducts(int farmerId, int limit) throws SQLException {
         List<Product> products = new ArrayList<>();
-        String sql = "SELECT * FROM products WHERE farmer_id=? AND stock<=? ORDER BY stock";
+        String sql = "SELECT p.*, u.name AS farmer_name FROM products p "
+                   + "JOIN users u ON p.farmer_id = u.user_id "
+                   + "WHERE p.farmer_id=? AND p.stock<=? ORDER BY p.stock";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, farmerId);
@@ -92,7 +96,9 @@ public class ProductService {
 
     public List<Product> searchProducts(String keyword) throws SQLException {
         List<Product> products = new ArrayList<>();
-        String sql = "SELECT * FROM products WHERE product_name LIKE ? OR category LIKE ?";
+        String sql = "SELECT p.*, u.name AS farmer_name FROM products p "
+                   + "JOIN users u ON p.farmer_id = u.user_id "
+                   + "WHERE p.product_name LIKE ? OR p.category LIKE ?";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             String search = "%" + keyword + "%";
@@ -114,10 +120,12 @@ public class ProductService {
     public List<Product> sortByRating() throws SQLException {
         List<Product> products = new ArrayList<>();
         String sql = """
-            SELECT p.*, COALESCE(AVG(r.rating), 0) AS average_rating
+            SELECT p.*, u.name AS farmer_name,
+                   COALESCE(AVG(r.rating), 0) AS average_rating
             FROM products p
+            JOIN users u ON p.farmer_id = u.user_id
             LEFT JOIN reviews r ON p.product_id = r.product_id
-            GROUP BY p.product_id
+            GROUP BY p.product_id, u.user_id, u.name
             ORDER BY average_rating DESC, p.product_name
         """;
 
@@ -129,7 +137,8 @@ public class ProductService {
                     rs.getInt("product_id"), rs.getInt("farmer_id"),
                     rs.getString("product_name"), rs.getString("category"),
                     rs.getDouble("price"), rs.getInt("stock"),
-                    rs.getDouble("average_rating")
+                    rs.getDouble("average_rating"),
+                    rs.getString("farmer_name")
                 ));
             }
         }
@@ -139,6 +148,7 @@ public class ProductService {
     private Product readProduct(ResultSet rs) throws SQLException {
         return new Product(rs.getInt("product_id"), rs.getInt("farmer_id"),
                 rs.getString("product_name"), rs.getString("category"),
-                rs.getDouble("price"), rs.getInt("stock"));
+                rs.getDouble("price"), rs.getInt("stock"), 0,
+                rs.getString("farmer_name"));
     }
 }
