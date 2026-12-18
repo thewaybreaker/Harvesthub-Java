@@ -15,10 +15,10 @@ public class AuthService {
             throws SQLException {
 
         String sql = "INSERT INTO users(name, email, password, role) "
-                    + "VALUES (?, ?, ?, ?)";
+                   + "VALUES (?, ?, ?, ?)";
 
         try (Connection con = DBConnection.getConnection();
-                PreparedStatement ps = con.prepareStatement(sql)) {
+             PreparedStatement ps = con.prepareStatement(sql)) {
 
             ps.setString(1, name);
             ps.setString(2, email);
@@ -30,13 +30,13 @@ public class AuthService {
     }
 
     public User login(String email, String password,
-                    String requiredRole) throws SQLException {
+                      String requiredRole) throws SQLException {
 
         String sql = "SELECT user_id, name, email, password, role "
-                + "FROM users WHERE email = ? AND password = ? AND role = ?";
+                   + "FROM users WHERE email = ? AND password = ? AND role = ?";
 
         try (Connection con = DBConnection.getConnection();
-            PreparedStatement ps = con.prepareStatement(sql)) {
+             PreparedStatement ps = con.prepareStatement(sql)) {
 
             ps.setString(1, email);
             ps.setString(2, password);
