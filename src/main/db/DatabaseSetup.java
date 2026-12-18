@@ -12,19 +12,12 @@ public class DatabaseSetup {
     private static final String PASSWORD = "root";
 
     public static void initializeDatabase() {
+        try (Connection con = DriverManager.getConnection(URL, USER, PASSWORD);
+             Statement st = con.createStatement()) {
 
-        try {
-            // Connect to MySQL server
-            Connection con = DriverManager.getConnection(URL, USER, PASSWORD);
-            Statement st = con.createStatement();
-
-            // Create database
             st.executeUpdate("CREATE DATABASE IF NOT EXISTS harvesthub");
-
-            // Select the database
             st.executeUpdate("USE harvesthub");
 
-            // Create users table
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS users (
                     user_id INT PRIMARY KEY AUTO_INCREMENT,
@@ -35,7 +28,6 @@ public class DatabaseSetup {
                 )
             """);
 
-            // Create products table
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS products (
                     product_id INT PRIMARY KEY AUTO_INCREMENT,
@@ -44,25 +36,36 @@ public class DatabaseSetup {
                     category VARCHAR(60),
                     price DECIMAL(10,2) NOT NULL,
                     stock INT NOT NULL,
-                    FOREIGN KEY (farmer_id)
-                    REFERENCES users(user_id)
+                    FOREIGN KEY (farmer_id) REFERENCES users(user_id)
                 )
             """);
 
-            // Create orders table
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS orders (
                     order_id INT PRIMARY KEY AUTO_INCREMENT,
                     customer_id INT NOT NULL,
                     total_amount DECIMAL(10,2) NOT NULL,
-                    status VARCHAR(30) DEFAULT 'PLACED',
+                    status VARCHAR(30) DEFAULT 'PENDING',
                     order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    FOREIGN KEY (customer_id)
-                    REFERENCES users(user_id)
+                    FOREIGN KEY (customer_id) REFERENCES users(user_id)
                 )
             """);
 
-            // Create order_items table
+            // Upgrade an older database that already has the orders table.
+            try {
+                st.executeUpdate(
+                    "ALTER TABLE orders ADD COLUMN status VARCHAR(30) DEFAULT 'PENDING'");
+            } catch (SQLException e) {
+                // MySQL error 1060 means the column already exists.
+                if (e.getErrorCode() != 1060) {
+                    throw e;
+                }
+            }
+
+            // Convert orders created by the older version.
+            st.executeUpdate(
+                "UPDATE orders SET status='PENDING' WHERE status='PLACED'");
+
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS order_items (
                     item_id INT PRIMARY KEY AUTO_INCREMENT,
@@ -70,22 +73,32 @@ public class DatabaseSetup {
                     product_id INT NOT NULL,
                     quantity INT NOT NULL,
                     price DECIMAL(10,2) NOT NULL,
-                    FOREIGN KEY (order_id)
-                    REFERENCES orders(order_id),
-                    FOREIGN KEY (product_id)
-                    REFERENCES products(product_id)
+                    FOREIGN KEY (order_id) REFERENCES orders(order_id),
+                    FOREIGN KEY (product_id) REFERENCES products(product_id)
+                )
+            """);
+
+            st.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS reviews (
+                    review_id INT PRIMARY KEY AUTO_INCREMENT,
+                    order_id INT NOT NULL,
+                    product_id INT NOT NULL,
+                    customer_id INT NOT NULL,
+                    rating INT NOT NULL,
+                    review_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE (order_id, product_id),
+                    CHECK (rating BETWEEN 1 AND 5),
+                    FOREIGN KEY (order_id) REFERENCES orders(order_id),
+                    FOREIGN KEY (product_id) REFERENCES products(product_id),
+                    FOREIGN KEY (customer_id) REFERENCES users(user_id)
                 )
             """);
 
             System.out.println("Database created successfully!");
             System.out.println("All tables are ready.");
 
-            st.close();
-            con.close();
-
         } catch (SQLException e) {
-            System.out.println("Database setup failed: "
-                    + e.getMessage());
+            System.out.println("Database setup failed: " + e.getMessage());
         }
     }
 }
